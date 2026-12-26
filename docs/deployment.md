@@ -180,10 +180,10 @@ npx eas-cli build --platform ios --profile preview
 1. Join the Apple Developer Program and note the Team ID.
 2. `eas credentials` creates the distribution certificate and provisioning
    profiles for **both** bundle identifiers:
-   - `com.catchup.app`
-   - `com.catchup.app.ShareExtension`
+   - `com.irvin.catchup`
+   - `com.irvin.catchup.ShareExtension`
 3. Enable the **App Groups** capability for both identifiers with
-   `group.com.catchup.app` (the config plugin generates the entitlements, but the
+   `group.com.irvin.catchup` (the config plugin generates the entitlements, but the
    capability must exist on the App IDs).
 4. EAS runs `expo prebuild` on its macOS workers, so the Share Extension target is
    generated from the `expo-share-intent` plugin config; no Mac is required

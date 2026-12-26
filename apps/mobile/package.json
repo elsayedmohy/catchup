@@ -9,7 +9,7 @@
     "ios": "expo run:ios",
     "prebuild": "expo prebuild",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-test-module-mocks src/shareQueue.test.mjs"
+    "test": "node --test --experimental-test-module-mocks src/shareQueue.test.mjs src/nativeIntent.test.mjs"
   },
   "dependencies": {
     "@catchup/contracts": "*",

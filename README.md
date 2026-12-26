@@ -165,7 +165,7 @@ npx eas-cli build --platform ios --profile preview
 
 `eas.json` holds the live API and web addresses. For a signed Android APK without EAS,
 run `scripts/build-apk.sh`. iOS requires an Apple Developer team for the app
-**and** the Share Extension, with the App Group `group.com.catchup.app` enabled on
+**and** the Share Extension, with the App Group `group.com.irvin.catchup` enabled on
 both App IDs. Without a Mac, EAS Build is the only path. See
 [Deployment](./docs/deployment.md).
 
