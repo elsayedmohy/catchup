@@ -15,6 +15,7 @@ export default function TermsPage() {
       </div>
 
       <section className="panel stack-sm">
+        <span className="tape" aria-hidden="true" />
         <h2>Using Catchup</h2>
         <p>
           Catchup is a personal library for links you choose to save. You need an account to use it.

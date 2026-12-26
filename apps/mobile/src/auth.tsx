@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type { User } from '@catchup/contracts';
 import { ApiError, api } from './api';
+import { shareQueue } from './shareQueue';
 
 const TOKEN_KEY = 'catchup_access_token';
 
@@ -21,6 +22,8 @@ interface AuthContextValue {
   signUp: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   removeAccount: () => Promise<void>;
+  /** Loads the profile when the app started offline and has none yet. */
+  loadUser: () => Promise<void>;
   /** Clears local session state, e.g. after the API rejects an expired token. */
   clearSession: () => Promise<void>;
 }
@@ -60,6 +63,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (!cancelled) setToken(stored);
           }
         }
+      } catch {
+        // Unreadable keystore entry (e.g. after a device restore): sign in again.
+        await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -86,18 +92,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    // Unsent links belong to this account, not to whoever signs in next.
+    await shareQueue.clear().catch(() => {});
     await clearSession();
   }, [clearSession]);
 
   const removeAccount = useCallback(async () => {
     if (!token) return;
-    await api.deleteAccount(token);
+    try {
+      await api.deleteAccount(token);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) await clearSession();
+      throw error;
+    }
+    await shareQueue.clear().catch(() => {});
     await clearSession();
   }, [token, clearSession]);
 
+  const loadUser = useCallback(async () => {
+    if (!token || user) return;
+    try {
+      setUser(await api.me(token));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) await clearSession();
+      // Still offline: the next visit to Settings tries again.
+    }
+  }, [token, user, clearSession]);
+
   const value = useMemo<AuthContextValue>(
-    () => ({ token, user, loading, signIn, signUp, signOut, removeAccount, clearSession }),
-    [token, user, loading, signIn, signUp, signOut, removeAccount, clearSession],
+    () => ({ token, user, loading, signIn, signUp, signOut, removeAccount, loadUser, clearSession }),
+    [token, user, loading, signIn, signUp, signOut, removeAccount, loadUser, clearSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

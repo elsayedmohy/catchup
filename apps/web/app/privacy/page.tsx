@@ -15,6 +15,7 @@ export default function PrivacyPage() {
       </div>
 
       <section className="panel stack-sm">
+        <span className="tape" aria-hidden="true" />
         <h2>What Catchup stores</h2>
         <ul>
           <li>Your email address and a BCrypt hash of your password (never the password itself).</li>

@@ -40,30 +40,51 @@ async function request<T>(
 ): Promise<T> {
   const { token, headers, ...rest } = options;
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...rest,
-    headers: {
-      ...(rest.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...headers,
-    },
-    // Auth state is per-request; never cache API responses.
-    cache: 'no-store',
-  });
+  let response: Response;
+  let text: string;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...rest,
+      headers: {
+        ...(rest.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
+      },
+      // Auth state is per-request; never cache API responses.
+      cache: 'no-store',
+      signal: AbortSignal.timeout(20_000),
+    });
+    text = await response.text();
+  } catch (error) {
+    throw new ApiClientError(
+      0,
+      'NETWORK_ERROR',
+      error instanceof Error && error.name === 'TimeoutError'
+        ? 'Catchup took too long to respond. Please try again.'
+        : 'We can’t reach Catchup right now. Please try again in a moment.',
+    );
+  }
 
   if (response.status === 204) {
     return undefined as T;
   }
 
-  const text = await response.text();
-  const body = text ? (JSON.parse(text) as unknown) : null;
+  let body: unknown = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    // A proxy or crash page instead of JSON: handled below.
+  }
 
-  if (!response.ok) {
-    const error = (body as ApiError | null)?.error;
+  if (!response.ok || body === null) {
+    const error = (body as Partial<ApiError> | null)?.error;
     throw new ApiClientError(
       response.status,
       error?.code ?? 'UNKNOWN',
-      error?.message ?? `Request failed with status ${response.status}`,
+      error?.message ??
+        (response.status === 429
+          ? 'Too many requests. Wait a moment, then try again.'
+          : 'Something went wrong on our side. Please try again in a moment.'),
       error?.details,
     );
   }
@@ -108,7 +129,7 @@ export const api = {
   },
 
   getItem(token: string, id: string): Promise<SavedItem> {
-    return request<SavedItem>(`/api/items/${id}`, { token });
+    return request<SavedItem>(`/api/items/${encodeURIComponent(id)}`, { token });
   },
 
   createItem(token: string, originalUrl: string): Promise<SavedItem> {
@@ -120,15 +141,15 @@ export const api = {
   },
 
   archiveItem(token: string, id: string): Promise<SavedItem> {
-    return request<SavedItem>(`/api/items/${id}/archive`, { method: 'PUT', token });
+    return request<SavedItem>(`/api/items/${encodeURIComponent(id)}/archive`, { method: 'PUT', token });
   },
 
   restoreItem(token: string, id: string): Promise<SavedItem> {
-    return request<SavedItem>(`/api/items/${id}/restore`, { method: 'PUT', token });
+    return request<SavedItem>(`/api/items/${encodeURIComponent(id)}/restore`, { method: 'PUT', token });
   },
 
   deleteItem(token: string, id: string): Promise<void> {
-    return request<void>(`/api/items/${id}`, { method: 'DELETE', token });
+    return request<void>(`/api/items/${encodeURIComponent(id)}`, { method: 'DELETE', token });
   },
 };
 

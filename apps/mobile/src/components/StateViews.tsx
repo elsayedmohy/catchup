@@ -35,13 +35,23 @@ export function EmptyState({
   );
 }
 
-export function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+export function ErrorState({
+  title = 'Couldn’t load this',
+  message,
+  actionLabel = 'Try again',
+  onRetry,
+}: {
+  title?: string;
+  message: string;
+  actionLabel?: string;
+  onRetry: () => void;
+}) {
   const { colors } = useTheme();
   return (
-    <View style={styles.center}>
-      <Text style={[styles.title, { color: colors.text }]}>Couldn’t load this</Text>
+    <View style={styles.center} accessibilityRole="alert">
+      <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.body, { color: colors.textMuted }]}>{message}</Text>
-      <Button title="Try again" onPress={onRetry} variant="secondary" />
+      <Button title={actionLabel} onPress={onRetry} variant="secondary" />
     </View>
   );
 }

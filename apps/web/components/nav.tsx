@@ -14,6 +14,9 @@ const links = [
 export function Nav() {
   const pathname = usePathname();
 
+  // The layout isn't re-rendered when an expired session lands on sign-in.
+  if (pathname === '/login' || pathname === '/register') return null;
+
   return (
     <header className="topbar">
       <Link href="/inbox" className="brand">

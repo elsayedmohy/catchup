@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useRef } from 'react';
+import { useEffect, useRef, useTransition } from 'react';
 import { KNOWN_SOURCES } from '@/lib/api';
 
 export function SearchFilters() {
@@ -12,7 +12,17 @@ export function SearchFilters() {
 
   const q = searchParams.get('q') ?? '';
   const source = searchParams.get('source') ?? '';
-  const sort = searchParams.get('sort') ?? 'desc';
+  const sort = searchParams.get('sort') === 'asc' ? 'asc' : 'desc';
+  const [pending, startTransition] = useTransition();
+
+  // The fields are uncontrolled, so follow the URL on Clear and back/forward.
+  useEffect(() => {
+    const fields = formRef.current?.elements;
+    if (!fields) return;
+    (fields.namedItem('q') as HTMLInputElement).value = q;
+    (fields.namedItem('source') as HTMLSelectElement).value = source;
+    (fields.namedItem('sort') as HTMLSelectElement).value = sort;
+  }, [q, source, sort]);
 
   function submit() {
     const data = new FormData(formRef.current!);
@@ -27,11 +37,12 @@ export function SearchFilters() {
     if (sortValue !== 'desc') params.set('sort', sortValue);
 
     const queryString = params.toString();
-    router.push(queryString ? `${pathname}?${queryString}` : pathname);
+    startTransition(() => router.push(queryString ? `${pathname}?${queryString}` : pathname));
   }
 
   function reset() {
-    router.push(pathname);
+    formRef.current?.querySelector('input')?.focus();
+    startTransition(() => router.push(pathname));
   }
 
   const hasFilters = Boolean(q || source || sort !== 'desc');
@@ -41,6 +52,7 @@ export function SearchFilters() {
       ref={formRef}
       className="row"
       role="search"
+      aria-busy={pending}
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -57,6 +69,7 @@ export function SearchFilters() {
           className="input"
           placeholder="Search title or URL…"
           defaultValue={q}
+          maxLength={200}
         />
       </div>
 
@@ -99,7 +112,7 @@ export function SearchFilters() {
       </div>
 
       <button type="submit" className="button button-secondary">
-        Search
+        {pending ? 'Searching…' : 'Search'}
       </button>
 
       {hasFilters ? (

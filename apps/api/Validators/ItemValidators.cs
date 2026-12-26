@@ -19,6 +19,7 @@ public class CreateItemRequestValidator : AbstractValidator<Controllers.CreateIt
     {
         RuleFor(x => x.OriginalUrl)
             .NotEmpty().WithMessage("A URL is required.")
+            .MaximumLength(2048).WithMessage("That link is too long to save (2,048 characters at most).")
             .Must(BeAcceptableUrl).WithMessage("A valid http or https URL is required.");
 
         RuleFor(x => x.Title)

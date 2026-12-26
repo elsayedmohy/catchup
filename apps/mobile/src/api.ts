@@ -37,6 +37,7 @@ async function request<T>(
   const timeout = setTimeout(() => controller.abort(), 20_000);
 
   let response: Response;
+  let text: string;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       method,
@@ -47,6 +48,7 @@ async function request<T>(
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
+    text = await response.text();
   } catch (error) {
     throw new ApiError(
       0,
@@ -63,7 +65,6 @@ async function request<T>(
     return undefined as T;
   }
 
-  const text = await response.text();
   let parsed: unknown = null;
   if (text) {
     try {
@@ -74,12 +75,24 @@ async function request<T>(
   }
 
   if (!response.ok) {
-    const envelope = parsed as { error?: { code?: string; message?: string } } | null;
+    const envelope = parsed as {
+      error?: { code?: string; message?: string; details?: Record<string, string[]> | null };
+    } | null;
+    const details = Object.values(envelope?.error?.details ?? {}).flat().join(' ');
     throw new ApiError(
       response.status,
       envelope?.error?.code ?? 'UNKNOWN',
-      envelope?.error?.message ?? `Request failed (${response.status})`,
+      details ||
+        envelope?.error?.message ||
+        (response.status === 429
+          ? 'Too many requests. Wait a moment, then try again.'
+          : 'Something went wrong on our side. Please try again in a moment.'),
     );
+  }
+
+  if (parsed === null) {
+    // A captive portal or proxy page instead of our API.
+    throw new ApiError(0, 'BAD_RESPONSE', 'Could not reach the server. Check your connection and try again.');
   }
 
   return parsed as T;
@@ -122,7 +135,7 @@ export const api = {
   },
 
   getItem(token: string, id: string): Promise<SavedItem> {
-    return request<SavedItem>(`/api/items/${id}`, { token });
+    return request<SavedItem>(`/api/items/${encodeURIComponent(id)}`, { token });
   },
 
   createItem(token: string, originalUrl: string): Promise<SavedItem> {
@@ -134,15 +147,15 @@ export const api = {
   },
 
   archiveItem(token: string, id: string): Promise<SavedItem> {
-    return request<SavedItem>(`/api/items/${id}/archive`, { method: 'PUT', token });
+    return request<SavedItem>(`/api/items/${encodeURIComponent(id)}/archive`, { method: 'PUT', token });
   },
 
   restoreItem(token: string, id: string): Promise<SavedItem> {
-    return request<SavedItem>(`/api/items/${id}/restore`, { method: 'PUT', token });
+    return request<SavedItem>(`/api/items/${encodeURIComponent(id)}/restore`, { method: 'PUT', token });
   },
 
   deleteItem(token: string, id: string): Promise<void> {
-    return request<void>(`/api/items/${id}`, { method: 'DELETE', token });
+    return request<void>(`/api/items/${encodeURIComponent(id)}`, { method: 'DELETE', token });
   },
 };
 
