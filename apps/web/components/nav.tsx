@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { logoutAction } from '@/app/actions';
+import { BrandMark } from './brand-mark';
 import { ThemeToggle } from './theme-toggle';
 
 const links = [
@@ -20,9 +21,7 @@ export function Nav() {
   return (
     <header className="topbar">
       <Link href="/inbox" className="brand">
-        <span className="brand-mark" aria-hidden="true">
-          C
-        </span>
+        <BrandMark />
         Catchup
       </Link>
 

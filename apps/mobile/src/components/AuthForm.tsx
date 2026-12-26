@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -9,6 +10,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import brandMark from '../../assets/brand-mark.png';
+import brandMarkDark from '../../assets/brand-mark-dark.png';
 import { ApiError } from '../api';
 import { useAuth } from '../auth';
 import { openLink } from '../openLink';
@@ -19,7 +22,7 @@ const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? null;
 
 export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const { signIn, signUp } = useAuth();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -74,9 +77,11 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.brandRow}>
-          <View style={[styles.mark, { borderColor: colors.accent }]}>
-            <Text style={[styles.markText, { color: colors.accent }]}>C</Text>
-          </View>
+          <Image
+            source={scheme === 'dark' ? brandMarkDark : brandMark}
+            style={styles.mark}
+            accessible={false}
+          />
           <Text style={[styles.brand, { color: colors.text }]}>Catchup</Text>
         </View>
 
@@ -193,17 +198,6 @@ const styles = StyleSheet.create({
   mark: {
     width: 34,
     height: 34,
-    borderRadius: 17,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    transform: [{ rotate: '-6deg' }],
-  },
-  markText: {
-    fontSize: 21,
-    fontStyle: 'italic',
-    lineHeight: 24,
-    transform: [{ rotate: '6deg' }],
   },
   brand: {
     fontSize: 18,
