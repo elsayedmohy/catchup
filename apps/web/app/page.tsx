@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { BrandMark } from '@/components/brand-mark';
 import { LandingDemo } from '@/components/landing-demo';
 import { isAuthenticated } from '@/lib/session';
 
@@ -8,6 +9,10 @@ export const metadata: Metadata = {
   description:
     'Share a link from any app into one searchable personal library, available on your phone and desktop.',
 };
+
+// Always the newest GitHub release; its APK must be attached as "catchup.apk".
+const APK_URL =
+  'https://github.com/elsayedmohy/catchup/releases/latest/download/catchup.apk';
 
 function ArrowIcon() {
   return (
@@ -35,9 +40,7 @@ export default async function HomePage() {
       <header className="landing-header">
         <div className="landing-inner landing-header-inner">
           <a href="/" className="brand">
-            <span className="brand-mark" aria-hidden="true">
-              C
-            </span>
+            <BrandMark />
             Catchup
           </a>
           <nav className="landing-nav" aria-label="Account">
@@ -138,6 +141,36 @@ export default async function HomePage() {
         </p>
       </section>
 
+      <section id="android" className="landing-inner landing-android" aria-labelledby="landing-android-title">
+        <div>
+          <h2 id="landing-android-title">Get Catchup on your Android phone.</h2>
+          <p>
+            Install the app and Catchup appears in your share menu, ready for
+            the next link you find.
+          </p>
+          <a href={APK_URL} className="button button-primary">
+            Download for Android
+          </a>
+          <p className="landing-android-note">
+            APK file, about 51 MB. Needs Android 7.0 or later.
+          </p>
+        </div>
+        <ol className="landing-steps">
+          <li>
+            <strong>Open the downloaded file.</strong> If Android asks, allow
+            your browser to install apps.
+          </li>
+          <li>
+            <strong>Sign in or create your library.</strong> It’s the same
+            account you use here.
+          </li>
+          <li>
+            <strong>Share a link and choose Catchup.</strong> It’s waiting in
+            your inbox on every device.
+          </li>
+        </ol>
+      </section>
+
       <section className="landing-close" aria-labelledby="landing-close-title">
         <div className="landing-inner">
           <div className="sticky-note landing-close-inner">
@@ -163,12 +196,11 @@ export default async function HomePage() {
       <footer className="landing-footer">
         <div className="landing-inner landing-footer-inner">
           <span className="brand">
-            <span className="brand-mark" aria-hidden="true">
-              C
-            </span>
+            <BrandMark />
             Catchup
           </span>
           <div className="landing-footer-links">
+            <a href="#android">Android app</a>
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
             <a href="/login">Sign in</a>

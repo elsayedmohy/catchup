@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useActionState } from 'react';
 import { loginAction, registerAction, type ActionState } from '@/app/actions';
+import { BrandMark } from './brand-mark';
 import { ThemeToggle } from './theme-toggle';
 
 const initialState: ActionState = {};
@@ -17,9 +18,7 @@ export function AuthForm({ mode, notice }: { mode: 'login' | 'register'; notice?
         <span className="tape tape-center" aria-hidden="true" />
         <div className="spread">
           <span className="brand">
-            <span className="brand-mark" aria-hidden="true">
-              C
-            </span>
+            <BrandMark />
             Catchup
           </span>
           <ThemeToggle />

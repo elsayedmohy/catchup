@@ -2,17 +2,34 @@
   "expo": {
     "name": "Catchup",
     "slug": "catchup",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "scheme": "catchup",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.catchup.app"
+      "bundleIdentifier": "com.catchup.app",
+      "splash": {
+        "image": "./assets/icon-foreground.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#ffffff",
+        "dark": {
+          "image": "./assets/splash-dark.png",
+          "backgroundColor": "#141413"
+        }
+      }
     },
     "android": {
       "package": "com.catchup.app",
+      "versionCode": 3,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon-foreground.png",
+        "monochromeImage": "./assets/icon-monochrome.png",
+        "backgroundColor": "#ffffff"
+      },
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "edgeToEdgeEnabled": true
     },
     "plugins": [

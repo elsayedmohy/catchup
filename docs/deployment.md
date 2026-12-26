@@ -153,9 +153,19 @@ generate only the new part with `dotnet ef migrations script <last-applied-migra
 ## 4. Mobile (EAS Build)
 
 `apps/mobile/eas.json` defines `preview` (internal APK) and `production`
-(AAB with auto-incremented versions) profiles. The API URL in that file is a
-**placeholder** and must be replaced (or supplied through EAS environment
-variables) before building.
+(AAB with auto-incremented versions) profiles, both pointed at the live API and web app.
+
+For an Android APK built on this computer, without an Expo account:
+
+```bash
+./scripts/build-apk.sh        # writes dist/catchup-<version>.apk
+```
+
+It signs with a key it keeps in `~/.catchup-signing`. Back that folder up and keep it
+private: without the same key, phones refuse to update the installed app. For each
+update, raise `version` and `android.versionCode` in `apps/mobile/app.json`.
+
+Or build with EAS:
 
 ```bash
 cd apps/mobile

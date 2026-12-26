@@ -335,15 +335,8 @@ main:focus {
 .brand-mark {
   width: 34px;
   height: 34px;
-  border: 2px solid var(--color-primary);
-  border-radius: 52% 46% 55% 44%;
-  display: grid;
-  place-items: center;
+  flex: none;
   color: var(--color-primary);
-  font-family: var(--font-hand);
-  font-size: 1.35rem;
-  line-height: 1;
-  transform: rotate(-6deg);
 }
 
 .nav {
@@ -1307,6 +1300,7 @@ input::placeholder {
 
 .landing-origin h2,
 .landing-ledger h2,
+.landing-android h2,
 .landing-close h2 {
   font-size: clamp(1.85rem, 3.2vw, 2.75rem);
   line-height: 1.1;
@@ -1400,6 +1394,58 @@ input::placeholder {
   font-weight: 700;
 }
 
+.landing-android {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(32px, 5vw, 80px);
+  align-items: center;
+  padding-block-end: clamp(56px, 7vw, 96px);
+  scroll-margin-block-start: var(--space-6);
+}
+
+.landing-android p {
+  margin: var(--space-4) 0 var(--space-5);
+  color: var(--color-muted);
+  max-width: 48ch;
+}
+
+.landing-android .landing-android-note {
+  margin: var(--space-4) 0 0;
+  font-size: 0.9rem;
+}
+
+.landing-steps {
+  list-style: none;
+  counter-reset: step;
+  margin: 0;
+  padding: 0;
+  border-block-start: 1.5px solid var(--color-soft-line);
+}
+
+.landing-steps li {
+  position: relative;
+  padding: var(--space-4) 0;
+  padding-inline-start: 48px;
+  border-block-end: 1.5px solid var(--color-rule);
+  color: var(--color-muted);
+  counter-increment: step;
+}
+
+.landing-steps li::before {
+  content: counter(step);
+  position: absolute;
+  inset-inline-start: var(--space-2);
+  top: 10px;
+  font-family: var(--font-hand);
+  font-size: 2rem;
+  line-height: 1.2;
+  color: var(--color-primary);
+}
+
+.landing-steps strong {
+  color: var(--color-ink);
+}
+
 .landing-close {
   border-block-start: 1.5px solid var(--color-soft-line);
   padding-block: clamp(56px, 7vw, 96px);
@@ -1440,6 +1486,7 @@ input::placeholder {
 
 .landing-footer-links {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-4);
   font-size: 0.9rem;
 }
@@ -1495,7 +1542,8 @@ input::placeholder {
   }
 
   .landing-origin,
-  .landing-ledger-head {
+  .landing-ledger-head,
+  .landing-android {
     grid-template-columns: 1fr;
   }
 }
