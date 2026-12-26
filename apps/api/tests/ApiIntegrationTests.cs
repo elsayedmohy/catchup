@@ -63,6 +63,26 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Login_TooManyAttemptsOnOneAccount_AreBlocked_WithoutAffectingOthers()
+    {
+        var email = $"limit_{Guid.NewGuid()}@example.com";
+        for (var i = 0; i < 10; i++)
+        {
+            var allowed = await _client.PostAsJsonAsync("/api/auth/login", new { email, password = "Wrong123!" });
+            Assert.Equal(HttpStatusCode.Unauthorized, allowed.StatusCode);
+        }
+
+        // Different casing is still the same account.
+        var blocked = await _client.PostAsJsonAsync("/api/auth/login",
+            new { email = email.ToUpperInvariant(), password = "Wrong123!" });
+        Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
+
+        var other = await _client.PostAsJsonAsync("/api/auth/login",
+            new { email = $"other_{Guid.NewGuid()}@example.com", password = "Wrong123!" });
+        Assert.Equal(HttpStatusCode.Unauthorized, other.StatusCode);
+    }
+
+    [Fact]
     public async Task Login_WithWrongPassword_ReturnsUnauthorized()
     {
         var email = $"login_{Guid.NewGuid()}@example.com";
@@ -120,6 +140,24 @@ public class ApiIntegrationTests : IClassFixture<ApiFactory>
         var response = await client.PostAsJsonAsync("/api/items", new { originalUrl = url });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateItem_WithOverlongUrl_ReturnsReadableValidationError()
+    {
+        var token = await RegisterAndGetTokenAsync($"long_{Guid.NewGuid()}@example.com");
+        var client = Authenticated(token);
+
+        var response = await client.PostAsJsonAsync("/api/items",
+            new { originalUrl = "https://example.com/" + new string('a', 2048) });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var error = doc.RootElement.GetProperty("error");
+        Assert.Equal("VALIDATION_ERROR", error.GetProperty("code").GetString());
+        Assert.Contains("too long",
+            error.GetProperty("details").GetProperty("OriginalUrl")[0].GetString());
     }
 
     [Fact]

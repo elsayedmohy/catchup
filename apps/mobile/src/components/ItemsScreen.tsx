@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Keyboard,
   Pressable,
@@ -18,7 +19,7 @@ import { spacing, radius, useTheme } from '../theme';
 import { useItems } from '../useItems';
 import { ItemCard } from './ItemCard';
 import { EmptyState, ErrorState, LoadingState } from './StateViews';
-import { Button } from './ui';
+import { Button, HandNote, TapedCard } from './ui';
 
 const KNOWN_SOURCES = [
   'Instagram',
@@ -43,7 +44,7 @@ const KNOWN_SOURCES = [
 export function ItemsScreen({ archived }: { archived: boolean }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const { token } = useAuth();
+  const { token, clearSession } = useAuth();
   const list = useItems({ archived });
 
   const [saveOpen, setSaveOpen] = useState(false);
@@ -52,7 +53,7 @@ export function ItemsScreen({ archived }: { archived: boolean }) {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   async function quickSave() {
-    if (!token) return;
+    if (!token || saving) return;
     const url = saveUrl.trim();
 
     if (!/^https?:\/\/\S+$/i.test(url)) {
@@ -64,12 +65,17 @@ export function ItemsScreen({ archived }: { archived: boolean }) {
     setSaveError(null);
 
     try {
-      await api.createItem(token, url);
+      const saved = await api.createItem(token, url);
       setSaveUrl('');
       setSaveOpen(false);
       Keyboard.dismiss();
+      // The API returns the existing item for a duplicate, which may be archived.
+      if (saved.archivedAt) {
+        Alert.alert('Already saved', 'You saved this link before. It’s in your archive.');
+      }
       await list.refresh();
     } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 401) await clearSession();
       setSaveError(
         caught instanceof ApiError ? caught.message : 'Could not save that link. Try again.',
       );
@@ -82,17 +88,18 @@ export function ItemsScreen({ archived }: { archived: boolean }) {
     return <LoadingState label={archived ? 'Loading archive…' : 'Loading your library…'} />;
   }
 
-  if (list.error && list.items.length === 0) {
-    return <ErrorState message={list.error} onRetry={list.retry} />;
-  }
-
   return (
     <View style={styles.flex}>
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomWidth: 1, borderBottomColor: colors.rule }]}>
         <View style={styles.headerRow}>
-          <Text style={[styles.heading, { color: colors.text }]}>
-            {archived ? 'Archive' : 'Inbox'}
-          </Text>
+          <View style={{ flexShrink: 1 }}>
+            <Text style={[styles.heading, { color: colors.text }]}>
+              {archived ? 'Archive' : 'Inbox'}
+            </Text>
+            <HandNote style={{ marginTop: 2 }}>
+              {archived ? 'set aside ↗' : 'from your phone →'}
+            </HandNote>
+          </View>
           {!archived ? (
             <Button
               title={saveOpen ? 'Close' : '+ Link'}
@@ -115,7 +122,7 @@ export function ItemsScreen({ archived }: { archived: boolean }) {
         </Text>
 
         {saveOpen ? (
-          <View style={styles.saveBox}>
+          <TapedCard tilt={1} style={styles.saveBox}>
             <TextInput
               value={saveUrl}
               onChangeText={setSaveUrl}
@@ -125,6 +132,8 @@ export function ItemsScreen({ archived }: { archived: boolean }) {
               autoCorrect={false}
               keyboardType="url"
               accessibilityLabel="Link to save"
+              returnKeyType="done"
+              onSubmitEditing={quickSave}
               style={[
                 styles.search,
                 {
@@ -145,7 +154,7 @@ export function ItemsScreen({ archived }: { archived: boolean }) {
               loading={saving}
               disabled={saving || !saveUrl.trim()}
             />
-          </View>
+          </TapedCard>
         ) : null}
 
         <View style={styles.searchRow}>
@@ -157,11 +166,14 @@ export function ItemsScreen({ archived }: { archived: boolean }) {
             autoCapitalize="none"
             autoCorrect={false}
             accessibilityLabel="Search saved items"
+            maxLength={200}
+            returnKeyType="search"
+            clearButtonMode="while-editing"
             style={[
               styles.search,
               {
                 backgroundColor: colors.surface,
-                borderColor: colors.border,
+                borderColor: colors.softBorder,
                 color: colors.text,
                 flex: 1,
               },
@@ -179,11 +191,11 @@ export function ItemsScreen({ archived }: { archived: boolean }) {
               styles.chip,
               {
                 backgroundColor: colors.surfaceMuted,
-                borderColor: colors.border,
+                borderColor: colors.softBorder,
               },
             ]}
           >
-            <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: '600' }}>
+            <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: '700' }}>
               {list.sort === 'desc' ? 'Newest first' : 'Oldest first'}
             </Text>
           </Pressable>
@@ -211,10 +223,10 @@ export function ItemsScreen({ archived }: { archived: boolean }) {
         </View>
       </View>
 
-      {list.error ? (
-        <View style={styles.inlineError}>
+      {list.error && list.items.length > 0 ? (
+        <View style={styles.inlineError} accessibilityRole="alert">
           <Text style={{ color: colors.danger, flex: 1 }}>{list.error}</Text>
-          <Pressable onPress={list.retry} accessibilityRole="button">
+          <Pressable onPress={list.retry} accessibilityRole="button" hitSlop={14}>
             <Text style={{ color: colors.accent, fontWeight: '600' }}>Retry</Text>
           </Pressable>
         </View>
@@ -240,14 +252,25 @@ export function ItemsScreen({ archived }: { archived: boolean }) {
         onEndReachedThreshold={0.4}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
-          <EmptyState
-            title={archived ? 'Nothing archived' : 'Your library is empty'}
-            body={
-              archived
-                ? 'Items you archive from your inbox will appear here.'
-                : 'Share a link from any app using the share sheet, or paste one with “+ Link”.'
-            }
-          />
+          list.error ? (
+            <ErrorState message={list.error} onRetry={list.retry} />
+          ) : list.filtered ? (
+            <EmptyState
+              title="No matches"
+              body="Nothing here matches that search or source."
+              actionLabel="Clear filters"
+              onAction={list.clearFilters}
+            />
+          ) : (
+            <EmptyState
+              title={archived ? 'Nothing archived' : 'Your library is empty'}
+              body={
+                archived
+                  ? 'Items you archive from your inbox will appear here.'
+                  : 'Share a link from any app using the share sheet, or paste one with “+ Link”.'
+              }
+            />
+          )
         }
         ListFooterComponent={
           list.loadingMore ? (
@@ -281,16 +304,16 @@ function SourceChip({
       style={[
         styles.chip,
         {
-          backgroundColor: active ? colors.accent : colors.surfaceMuted,
-          borderColor: active ? colors.accent : colors.border,
+          backgroundColor: active ? colors.accentTint : colors.surfaceMuted,
+          borderColor: active ? colors.accent : colors.softBorder,
         },
       ]}
     >
       <Text
         style={{
-          color: active ? colors.accentText : colors.textMuted,
+          color: active ? colors.accent : colors.textMuted,
           fontSize: 12,
-          fontWeight: '600',
+          fontWeight: '700',
         }}
       >
         {label}
@@ -339,7 +362,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.full,
     paddingHorizontal: spacing.md,
-    paddingVertical: 6,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   saveBox: {
     gap: spacing.sm,

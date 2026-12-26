@@ -12,13 +12,12 @@ A unified personal library for links and content saved from across social media,
 
 ## Status
 
-The MVP is implemented. The API has 82 passing tests and 33 live smoke checks; the
+The MVP is implemented. The API has 84 passing tests and 33 live smoke checks; the
 web app is built and was exercised end-to-end in a browser; the Android app was
 run on an Android 15 emulator, including the real system share sheet, a Chrome
 share, cold/warm starts, and the signed-out queue. iOS is implemented but has not
-been built or run because it needs an Apple Developer team. Details and remaining
-gaps: [final summary](./docs/summaries/final-summary.md) and
-[mobile report](./docs/summaries/phase6-mobile-report.md).
+been built or run because it needs an Apple Developer team. Remaining gaps
+are listed in the [deployment guide](./docs/deployment.md#6-known-production-gaps).
 
 ## Tech Stack
 
@@ -91,7 +90,7 @@ dotnet ef database update      # requires: dotnet tool install --global dotnet-e
 ### 4. Verify the API
 
 ```bash
-npm run api:test     # 82 unit + integration tests (uses `catchup_test` DB)
+npm run api:test     # 84 unit + integration tests (uses `catchup_test` DB)
 npm run api:smoke    # end-to-end HTTP checks against a running API
 ```
 
@@ -205,15 +204,7 @@ See the [docs](./docs/) folder for detailed documentation:
 - [Product Requirements](./docs/product-requirements.md)
 - [Architecture](./docs/architecture.md)
 - [API Contracts](./docs/api-contracts.md)
-- [Security](./docs/security.md)
-- [Share Integration Spike](./docs/share-integration-spike.md)
-- [Implementation Roadmap](./docs/implementation-roadmap.md)
-- [Testing Strategy](./docs/testing-strategy.md)
 - [Deployment](./docs/deployment.md)
-- [Final Summary](./docs/summaries/final-summary.md)
-- [Backend Report](./docs/summaries/phase4-backend-report.md)
-- [Web Report](./docs/summaries/phase5-web-report.md)
-- [Mobile Report](./docs/summaries/phase6-mobile-report.md)
 
 ## License
 

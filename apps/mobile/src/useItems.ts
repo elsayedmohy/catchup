@@ -111,10 +111,13 @@ export function useItems({ archived }: { archived: boolean }) {
 
   const loadMore = useCallback(async () => {
     if (!token || !hasMore || !nextCursor || loadingMore) return;
+    const id = requestId.current;
 
     setLoadingMore(true);
     try {
       const result = await api.listItems(token, { ...filters(), cursor: nextCursor });
+      // The filters changed or the list reloaded meanwhile: this page is stale.
+      if (id !== requestId.current) return;
       setItems((previous) => {
         const seen = new Set(previous.map((item) => item.id));
         return [...previous, ...result.items.filter((item) => !seen.has(item.id))];
@@ -122,18 +125,18 @@ export function useItems({ archived }: { archived: boolean }) {
       setNextCursor(result.nextCursor);
       setHasMore(result.hasMore);
     } catch (caught) {
+      if (id !== requestId.current) return;
       setError(await describeError(caught));
     } finally {
       setLoadingMore(false);
     }
   }, [token, hasMore, nextCursor, loadingMore, filters, describeError]);
 
-  const replaceItem = useCallback((updated: SavedItem) => {
-    setItems((previous) => previous.map((item) => (item.id === updated.id ? updated : item)));
-  }, []);
+  const filtered = Boolean(debouncedQuery.trim() || source);
 
-  const removeItem = useCallback((id: string) => {
-    setItems((previous) => previous.filter((item) => item.id !== id));
+  const clearFilters = useCallback(() => {
+    setQuery('');
+    setSource(null);
   }, []);
 
   return {
@@ -152,8 +155,8 @@ export function useItems({ archived }: { archived: boolean }) {
     setSort,
     refresh,
     loadMore,
-    replaceItem,
-    removeItem,
+    filtered,
+    clearFilters,
     retry: loadFirst,
   };
 }

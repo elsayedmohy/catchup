@@ -7,13 +7,14 @@ import { ThemeToggle } from './theme-toggle';
 
 const initialState: ActionState = {};
 
-export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
+export function AuthForm({ mode, notice }: { mode: 'login' | 'register'; notice?: string }) {
   const action = mode === 'login' ? loginAction : registerAction;
   const [state, formAction, pending] = useActionState(action, initialState);
 
   return (
     <div className="auth-wrap">
       <div className="panel auth-card stack">
+        <span className="tape tape-center" aria-hidden="true" />
         <div className="spread">
           <span className="brand">
             <span className="brand-mark" aria-hidden="true">
@@ -31,9 +32,17 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
               ? 'Sign in to reach everything you saved.'
               : 'One place for every link you meant to come back to.'}
           </p>
+          <p className="hand" style={{ fontSize: '1.5rem', marginTop: 'var(--space-2)', transform: 'rotate(-2deg)' }}>
+            save once, find anywhere →
+          </p>
         </div>
 
         <form action={formAction} className="stack" noValidate>
+          {notice && !state.error ? (
+            <p className="notice" role="status">
+              {notice}
+            </p>
+          ) : null}
           {state.error ? (
             <p className="form-error" role="alert">
               {state.error}
@@ -50,6 +59,9 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
               required
               className="input"
               placeholder="you@example.com"
+              maxLength={255}
+              defaultValue={state.value}
+              aria-invalid={state.fieldErrors?.Email ? true : undefined}
               aria-describedby={state.fieldErrors?.Email ? 'email-error' : undefined}
             />
             {state.fieldErrors?.Email ? (
@@ -68,6 +80,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               required
               minLength={mode === 'register' ? 8 : undefined}
+              aria-invalid={state.fieldErrors?.Password ? true : undefined}
               className="input"
               placeholder={mode === 'register' ? 'At least 8 characters' : '••••••••'}
               aria-describedby={state.fieldErrors?.Password ? 'password-error' : undefined}

@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ItemsListResponse } from '@catchup/contracts';
 import { ApiClientError, api } from '@/lib/api';
-import { clearSessionToken, requireSessionToken } from '@/lib/session';
+import { requireSessionToken } from '@/lib/session';
 import { ItemRow } from '@/components/item-row';
 
 export const metadata: Metadata = { title: 'Archive' };
@@ -41,20 +41,29 @@ export default async function ArchivePage({ searchParams }: { searchParams: Sear
     });
   } catch (error) {
     if (error instanceof ApiClientError && error.status === 401) {
-      await clearSessionToken();
-      redirect('/login');
+      redirect('/session-expired');
     }
     loadError =
       error instanceof Error ? error.message : 'Could not load your archive right now.';
   }
 
   const items = data?.items ?? [];
+  const filterQuery = {
+    ...(q ? { q } : {}),
+    ...(source ? { source } : {}),
+    ...(sort !== 'desc' ? { sort } : {}),
+  };
 
   return (
     <div className="stack" style={{ gap: 'var(--space-5)' }}>
-      <div className="stack-sm">
-        <h1>Archive</h1>
-        <p className="muted">Items you’ve set aside. Restore any of them to your inbox.</p>
+      <div className="page-head">
+        <div className="stack-sm">
+          <h1>Archive</h1>
+          <p className="muted">Items you’ve set aside. Restore any of them to your inbox.</p>
+        </div>
+        <span className="hand" style={{ fontSize: '1.85rem', transform: 'rotate(-3deg)' }}>
+          set aside ↗
+        </span>
       </div>
 
       {loadError ? (
@@ -62,7 +71,13 @@ export default async function ArchivePage({ searchParams }: { searchParams: Sear
           <h2>Couldn’t load your archive</h2>
           <p className="muted">{loadError}</p>
           <div>
-            <Link href="/archive" className="button button-secondary">
+            <Link
+              href={{
+                pathname: '/archive',
+                query: { ...filterQuery, ...(cursor ? { cursor } : {}) },
+              }}
+              className="button button-secondary"
+            >
               Try again
             </Link>
           </div>
@@ -71,22 +86,32 @@ export default async function ArchivePage({ searchParams }: { searchParams: Sear
 
       {!loadError && items.length === 0 ? (
         <div className="panel empty-state">
-          <h2>Nothing archived</h2>
-          <p>Items you archive from your inbox will appear here.</p>
-          <Link href="/inbox" className="button button-secondary">
-            Go to inbox
-          </Link>
+          {cursor ? (
+            <>
+              <h2>You’ve reached the end</h2>
+              <p>No more items on this page.</p>
+              <Link href="/archive" className="button button-secondary">
+                Back to newest
+              </Link>
+            </>
+          ) : (
+            <>
+              <h2>Nothing archived</h2>
+              <p>Items you archive from your inbox will appear here.</p>
+              <Link href="/inbox" className="button button-secondary">
+                Go to inbox
+              </Link>
+            </>
+          )}
         </div>
       ) : null}
 
       {items.length > 0 ? (
-        <section className="panel" style={{ padding: 'var(--space-2) var(--space-3)' }}>
-          <ul className="item-list">
-            {items.map((item) => (
-              <ItemRow key={item.id} item={item} />
-            ))}
-          </ul>
-        </section>
+        <ul className="item-list">
+          {items.map((item) => (
+            <ItemRow key={item.id} item={item} />
+          ))}
+        </ul>
       ) : null}
 
       {data ? (
@@ -99,7 +124,7 @@ export default async function ArchivePage({ searchParams }: { searchParams: Sear
               <Link
                 href={{
                   pathname: '/archive',
-                  query: { ...(q ? { q } : {}), ...(source ? { source } : {}), ...(sort !== 'desc' ? { sort } : {}) },
+                  query: filterQuery,
                 }}
                 className="button button-secondary"
               >
@@ -111,9 +136,7 @@ export default async function ArchivePage({ searchParams }: { searchParams: Sear
                 href={{
                   pathname: '/archive',
                   query: {
-                    ...(q ? { q } : {}),
-                    ...(source ? { source } : {}),
-                    ...(sort !== 'desc' ? { sort } : {}),
+                    ...filterQuery,
                     cursor: data.nextCursor,
                   },
                 }}

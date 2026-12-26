@@ -35,7 +35,7 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
           backgroundColor: colors.surface,
-          borderTopColor: colors.border,
+          borderTopColor: colors.softBorder,
         },
         sceneStyle: { backgroundColor: colors.background },
       }}

@@ -5,8 +5,12 @@ import { useEffect, useState } from 'react';
 type Theme = 'light' | 'dark';
 
 function getPreferred(): Theme {
-  const stored = window.localStorage.getItem('catchup-theme');
-  if (stored === 'light' || stored === 'dark') return stored;
+  try {
+    const stored = window.localStorage.getItem('catchup-theme');
+    if (stored === 'light' || stored === 'dark') return stored;
+  } catch {
+    // Storage can be blocked by the browser: fall back to the system theme.
+  }
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
@@ -21,7 +25,11 @@ export function ThemeToggle() {
     const next: Theme = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
     document.documentElement.setAttribute('data-theme', next);
-    window.localStorage.setItem('catchup-theme', next);
+    try {
+      window.localStorage.setItem('catchup-theme', next);
+    } catch {
+      // Storage blocked: the choice lasts for this page only.
+    }
   }
 
   return (

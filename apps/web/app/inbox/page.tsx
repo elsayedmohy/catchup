@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ItemsListResponse } from '@catchup/contracts';
 import { ApiClientError, api } from '@/lib/api';
-import { clearSessionToken, requireSessionToken } from '@/lib/session';
+import { requireSessionToken } from '@/lib/session';
 import { SaveForm } from '@/components/save-form';
 import { SearchFilters } from '@/components/search-filters';
 import { ItemRow } from '@/components/item-row';
@@ -44,8 +44,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Search
     data = await loadItems(token, { q, source, sort, archived: false, cursor });
   } catch (error) {
     if (error instanceof ApiClientError && error.status === 401) {
-      await clearSessionToken();
-      redirect('/login');
+      redirect('/session-expired');
     }
     loadError =
       error instanceof Error ? error.message : 'Could not load your library right now.';
@@ -53,12 +52,22 @@ export default async function InboxPage({ searchParams }: { searchParams: Search
 
   const hasFilters = Boolean(q || source);
   const items = data?.items ?? [];
+  const filterQuery = {
+    ...(q ? { q } : {}),
+    ...(source ? { source } : {}),
+    ...(sort !== 'desc' ? { sort } : {}),
+  };
 
   return (
     <div className="stack" style={{ gap: 'var(--space-5)' }}>
-      <div className="stack-sm">
-        <h1>Inbox</h1>
-        <p className="muted">Everything you saved, newest first.</p>
+      <div className="page-head">
+        <div className="stack-sm">
+          <h1>Everything you saved, in one place.</h1>
+          <p className="muted">Newest first. Search by title or URL, or filter by source.</p>
+        </div>
+        <span className="hand" style={{ fontSize: '1.85rem', transform: 'rotate(-3deg)' }}>
+          from your phone →
+        </span>
       </div>
 
       <SaveForm />
@@ -72,7 +81,13 @@ export default async function InboxPage({ searchParams }: { searchParams: Search
           <h2>Couldn’t load your library</h2>
           <p className="muted">{loadError}</p>
           <div>
-            <Link href="/inbox" className="button button-secondary">
+            <Link
+              href={{
+                pathname: '/inbox',
+                query: { ...filterQuery, ...(cursor ? { cursor } : {}) },
+              }}
+              className="button button-secondary"
+            >
               Try again
             </Link>
           </div>
@@ -107,13 +122,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Search
       ) : null}
 
       {items.length > 0 ? (
-        <section className="panel" style={{ padding: 'var(--space-2) var(--space-3)' }}>
-          <ul className="item-list">
-            {items.map((item) => (
-              <ItemRow key={item.id} item={item} />
-            ))}
-          </ul>
-        </section>
+        <ul className="item-list">
+          {items.map((item) => (
+            <ItemRow key={item.id} item={item} />
+          ))}
+        </ul>
       ) : null}
 
       {data ? (
@@ -126,7 +139,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Search
               <Link
                 href={{
                   pathname: '/inbox',
-                  query: { ...(q ? { q } : {}), ...(source ? { source } : {}), ...(sort !== 'desc' ? { sort } : {}) },
+                  query: filterQuery,
                 }}
                 className="button button-secondary"
               >
@@ -138,9 +151,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Search
                 href={{
                   pathname: '/inbox',
                   query: {
-                    ...(q ? { q } : {}),
-                    ...(source ? { source } : {}),
-                    ...(sort !== 'desc' ? { sort } : {}),
+                    ...filterQuery,
                     cursor: data.nextCursor,
                   },
                 }}

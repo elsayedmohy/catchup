@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -12,8 +11,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '../api';
 import { useAuth } from '../auth';
-import { radius, spacing, useTheme } from '../theme';
-import { Button, TextField } from './ui';
+import { openLink } from '../openLink';
+import { spacing, useTheme } from '../theme';
+import { Button, HandNote, TextField } from './ui';
 
 const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? null;
 
@@ -31,6 +31,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const isLogin = mode === 'login';
 
   async function submit() {
+    if (pending) return;
     if (!email.trim() || !password) {
       setError('Enter your email and password.');
       return;
@@ -73,8 +74,8 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.brandRow}>
-          <View style={[styles.mark, { backgroundColor: colors.accent }]}>
-            <Text style={{ color: colors.accentText, fontWeight: '800' }}>C</Text>
+          <View style={[styles.mark, { borderColor: colors.accent }]}>
+            <Text style={[styles.markText, { color: colors.accent }]}>C</Text>
           </View>
           <Text style={[styles.brand, { color: colors.text }]}>Catchup</Text>
         </View>
@@ -88,6 +89,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
               ? 'Sign in to reach everything you saved.'
               : 'One place for every link you meant to come back to.'}
           </Text>
+          <HandNote style={{ marginTop: spacing.xs }}>save once, find anywhere →</HandNote>
         </View>
 
         <View style={{ gap: spacing.lg }}>
@@ -101,6 +103,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
             textContentType="emailAddress"
             autoComplete="email"
             placeholder="you@example.com"
+            maxLength={255}
             editable={!pending}
           />
 
@@ -138,7 +141,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           </Text>
           <Text
             accessibilityRole="link"
-            style={{ color: colors.accent, fontWeight: '600' }}
+            style={{ color: colors.accent, fontWeight: '600', paddingVertical: 14 }}
             onPress={() => router.replace(isLogin ? '/register' : '/login')}
           >
             {isLogin ? 'Create one' : 'Sign in'}
@@ -151,7 +154,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
             <Text
               accessibilityRole="link"
               style={{ color: colors.accent }}
-              onPress={() => Linking.openURL(`${WEB_URL}/terms`)}
+              onPress={() => openLink(`${WEB_URL}/terms`)}
             >
               terms
             </Text>{' '}
@@ -159,7 +162,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
             <Text
               accessibilityRole="link"
               style={{ color: colors.accent }}
-              onPress={() => Linking.openURL(`${WEB_URL}/privacy`)}
+              onPress={() => openLink(`${WEB_URL}/privacy`)}
             >
               privacy policy
             </Text>
@@ -188,11 +191,19 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   mark: {
-    width: 30,
-    height: 30,
-    borderRadius: radius.md,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
+    transform: [{ rotate: '-6deg' }],
+  },
+  markText: {
+    fontSize: 21,
+    fontStyle: 'italic',
+    lineHeight: 24,
+    transform: [{ rotate: '6deg' }],
   },
   brand: {
     fontSize: 18,

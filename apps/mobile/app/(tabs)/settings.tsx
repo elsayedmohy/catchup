@@ -1,9 +1,11 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { API_BASE_URL } from '@/src/api';
 import { useAuth } from '@/src/auth';
-import { Screen } from '@/src/components/ui';
+import { HandNote, Screen, TapedCard } from '@/src/components/ui';
+import { openLink } from '@/src/openLink';
+import { shareQueue } from '@/src/shareQueue';
 import { radius, spacing, useTheme, type ThemePreference } from '@/src/theme';
 
 const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? null;
@@ -18,9 +20,15 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
 
 export default function SettingsScreen() {
   const { colors, preference, setPreference } = useTheme();
-  const { user, signOut, removeAccount } = useAuth();
+  const { user, signOut, removeAccount, loadUser } = useAuth();
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadUser();
+    }, [loadUser]),
+  );
 
   const createdAt = user?.createdAt ? dateFormatter.format(new Date(user.createdAt)) : null;
 
@@ -52,8 +60,14 @@ export default function SettingsScreen() {
     );
   }
 
-  function confirmSignOut() {
-    Alert.alert('Sign out?', 'You can sign back in at any time.', [
+  async function confirmSignOut() {
+    const waiting = (await shareQueue.list().catch(() => [])).length;
+    const warning =
+      waiting === 0
+        ? 'You can sign back in at any time.'
+        : `${waiting === 1 ? '1 shared link hasn’t' : `${waiting} shared links haven’t`} been saved yet. Signing out discards ${waiting === 1 ? 'it' : 'them'}.`;
+
+    Alert.alert('Sign out?', warning, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Sign out',
@@ -70,18 +84,15 @@ export default function SettingsScreen() {
     <Screen>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={[styles.heading, { color: colors.text }]}>Settings</Text>
+        <HandNote>yours alone ✎</HandNote>
 
-        <View
-          style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}
-        >
+        <TapedCard tilt={1}>
           <Text style={[styles.panelTitle, { color: colors.text }]}>Account</Text>
           <Row label="Email" value={user?.email ?? '—'} />
           <Row label="Member since" value={createdAt ?? '—'} />
-        </View>
+        </TapedCard>
 
-        <View
-          style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}
-        >
+        <TapedCard tilt={-1}>
           <Text style={[styles.panelTitle, { color: colors.text }]}>Appearance</Text>
           {THEME_OPTIONS.map((option) => {
             const active = preference === option.value;
@@ -90,23 +101,23 @@ export default function SettingsScreen() {
                 key={option.value}
                 onPress={() => setPreference(option.value)}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
+                accessibilityState={{ checked: active }}
                 accessibilityLabel={`Theme: ${option.label}`}
-                style={styles.row}
+                style={[styles.row, { minHeight: 44 }]}
               >
                 <Text style={{ color: colors.text, fontSize: 15 }}>{option.label}</Text>
                 {active ? <Text style={{ color: colors.accent, fontWeight: '700' }}>✓</Text> : null}
               </Pressable>
             );
           })}
-        </View>
+        </TapedCard>
 
         <Pressable
           onPress={confirmSignOut}
           accessibilityRole="button"
           style={[
             styles.actionRow,
-            { backgroundColor: colors.surface, borderColor: colors.border },
+            { backgroundColor: colors.surface, borderColor: colors.softBorder },
           ]}
         >
           <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>Sign out</Text>
@@ -131,17 +142,24 @@ export default function SettingsScreen() {
           </Text>
         </Pressable>
 
-        <Text style={[styles.footnote, { color: colors.textMuted }]}>
-          Items you save stay private to your account. Deleting the account removes them
-          permanently.
-        </Text>
+        <View
+          style={[
+            styles.privacySlip,
+            { backgroundColor: colors.noteGreen, borderColor: colors.border },
+          ]}
+        >
+          <Text style={{ color: colors.noteGreenText, fontSize: 13, lineHeight: 19, fontWeight: '600' }}>
+            Items you save stay private to your account. Deleting the account removes them
+            permanently.
+          </Text>
+        </View>
 
         {WEB_URL ? (
           <Text style={[styles.footnote, { color: colors.textMuted }]}>
             <Text
               accessibilityRole="link"
               style={{ color: colors.accent }}
-              onPress={() => Linking.openURL(`${WEB_URL}/privacy`)}
+              onPress={() => openLink(`${WEB_URL}/privacy`)}
             >
               Privacy policy
             </Text>
@@ -149,7 +167,7 @@ export default function SettingsScreen() {
             <Text
               accessibilityRole="link"
               style={{ color: colors.accent }}
-              onPress={() => Linking.openURL(`${WEB_URL}/terms`)}
+              onPress={() => openLink(`${WEB_URL}/terms`)}
             >
               Terms of use
             </Text>
@@ -214,5 +232,11 @@ const styles = StyleSheet.create({
   footnote: {
     fontSize: 13,
     lineHeight: 19,
+  },
+  privacySlip: {
+    borderWidth: 1.5,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    transform: [{ rotate: '-1deg' }],
   },
 });

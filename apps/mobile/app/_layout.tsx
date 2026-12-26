@@ -8,6 +8,9 @@ import { AuthProvider } from '@/src/auth';
 import { ShareProcessor } from '@/src/share';
 import { ThemeProvider, useTheme } from '@/src/theme';
 
+// Catches render errors anywhere in the app and offers a retry.
+export { ErrorBoundary } from 'expo-router';
+
 function ThemedNavigator() {
   const { colors, scheme } = useTheme();
 

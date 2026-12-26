@@ -1,12 +1,13 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { SavedItem } from '@catchup/contracts';
 import { ApiError, api } from '@/src/api';
 import { useAuth } from '@/src/auth';
 import { ErrorState, LoadingState } from '@/src/components/StateViews';
-import { Button, Chip, Divider, Screen } from '@/src/components/ui';
+import { Button, Chip, Divider, HandNote, Screen, TapedCard } from '@/src/components/ui';
+import { openLink } from '@/src/openLink';
 import { radius, spacing, useTheme } from '@/src/theme';
 import { hostOf } from '@/src/components/ItemCard';
 
@@ -25,7 +26,7 @@ const metadataLabels: Record<string, string> = {
 export default function ItemDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { token, clearSession } = useAuth();
+  const { token, loading: restoring, clearSession } = useAuth();
   const { colors } = useTheme();
 
   const [item, setItem] = useState<SavedItem | null>(null);
@@ -33,9 +34,30 @@ export default function ItemDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [working, setWorking] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
+
+  // Opened from a link or after a delete, there may be nothing to go back to.
+  function leave() {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)/inbox');
+  }
+
+  async function reportFailure(title: string, caught: unknown) {
+    if (caught instanceof ApiError && caught.status === 401) {
+      Alert.alert('Session expired', 'Please sign in again.');
+      await clearSession();
+      return;
+    }
+    if (caught instanceof ApiError && caught.status === 404) {
+      setNotFound(true);
+      return;
+    }
+    Alert.alert(title, caught instanceof Error ? caught.message : 'Please try again.');
+  }
 
   const load = useCallback(async () => {
     if (!token || !id) return;
+    setLoading(true);
     setError(null);
     setNotFound(false);
 
@@ -46,10 +68,10 @@ export default function ItemDetailScreen() {
       if (caught instanceof ApiError) {
         if (caught.status === 401) {
           await clearSession();
-          router.replace('/login');
           return;
         }
-        if (caught.status === 404) {
+        // 400: the id in the link isn't a valid item id.
+        if (caught.status === 404 || caught.status === 400) {
           setNotFound(true);
           return;
         }
@@ -60,11 +82,10 @@ export default function ItemDetailScreen() {
     } finally {
       setLoading(false);
     }
-  }, [token, id, clearSession, router]);
+  }, [token, id, clearSession]);
 
   useFocusEffect(
     useCallback(() => {
-      setLoading(true);
       load();
     }, [load]),
   );
@@ -78,10 +99,7 @@ export default function ItemDetailScreen() {
         : await api.archiveItem(token, item.id);
       setItem(updated);
     } catch (caught) {
-      Alert.alert(
-        'Could not update',
-        caught instanceof Error ? caught.message : 'Please try again.',
-      );
+      await reportFailure('Could not update', caught);
     } finally {
       setWorking(false);
     }
@@ -99,12 +117,9 @@ export default function ItemDetailScreen() {
           setWorking(true);
           try {
             await api.deleteItem(token, item.id);
-            router.back();
+            leave();
           } catch (caught) {
-            Alert.alert(
-              'Could not delete',
-              caught instanceof Error ? caught.message : 'Please try again.',
-            );
+            await reportFailure('Could not delete', caught);
           } finally {
             setWorking(false);
           }
@@ -113,18 +128,23 @@ export default function ItemDetailScreen() {
     ]);
   }
 
-  if (loading) return <LoadingState label="Loading item…" />;
+  if (!token && !restoring) return <Redirect href="/login" />;
+
+  // Keep showing the item while a return visit refreshes it.
+  if (restoring || (loading && !item)) return <LoadingState label="Loading item…" />;
 
   if (notFound) {
     return (
       <ErrorState
+        title="Item not found"
         message="That saved item doesn’t exist, or it isn’t yours."
-        onRetry={() => router.back()}
+        actionLabel="Go back"
+        onRetry={leave}
       />
     );
   }
 
-  if (error || !item) {
+  if (!item) {
     return <ErrorState message={error ?? 'Could not load this item.'} onRetry={load} />;
   }
 
@@ -141,13 +161,15 @@ export default function ItemDetailScreen() {
             <Chip label={hostOf(item.originalUrl)} />
             {archived ? <Chip label="Archived" /> : null}
           </View>
+          <HandNote style={{ marginTop: 4 }}>saved ✓</HandNote>
         </View>
 
-        {item.imageUrl ? (
+        {item.imageUrl && !imageFailed ? (
           <Image
             source={{ uri: item.imageUrl }}
             style={[styles.image, { backgroundColor: colors.surfaceMuted }]}
             resizeMode="cover"
+            onError={() => setImageFailed(true)}
             accessibilityIgnoresInvertColors
           />
         ) : null}
@@ -158,14 +180,12 @@ export default function ItemDetailScreen() {
           </Text>
         ) : null}
 
-        <View
-          style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}
-        >
+        <TapedCard tilt={-1}>
           <View style={styles.row}>
             <Text style={{ color: colors.textMuted }}>Original link</Text>
             <Pressable
               accessibilityRole="link"
-              onPress={() => Linking.openURL(item.originalUrl).catch(() => {})}
+              onPress={() => openLink(item.originalUrl)}
               style={{ flexShrink: 1 }}
             >
               <Text style={{ color: colors.accent, textAlign: 'right' }} numberOfLines={2}>
@@ -176,7 +196,7 @@ export default function ItemDetailScreen() {
           <Divider />
           <View style={styles.row}>
             <Text style={{ color: colors.textMuted }}>Saved</Text>
-            <Text style={{ color: colors.text }}>
+            <Text style={{ color: colors.text, flexShrink: 1, textAlign: 'right' }}>
               {dateFormatter.format(new Date(item.savedAt))}
             </Text>
           </View>
@@ -185,7 +205,7 @@ export default function ItemDetailScreen() {
               <Divider />
               <View style={styles.row}>
                 <Text style={{ color: colors.textMuted }}>Archived</Text>
-                <Text style={{ color: colors.text }}>
+                <Text style={{ color: colors.text, flexShrink: 1, textAlign: 'right' }}>
                   {dateFormatter.format(new Date(item.archivedAt))}
                 </Text>
               </View>
@@ -194,16 +214,16 @@ export default function ItemDetailScreen() {
           <Divider />
           <View style={styles.row}>
             <Text style={{ color: colors.textMuted }}>Preview</Text>
-            <Text style={{ color: colors.text }}>
+            <Text style={{ color: colors.text, flexShrink: 1, textAlign: 'right' }}>
               {metadataLabels[item.metadataStatus] ?? item.metadataStatus}
             </Text>
           </View>
-        </View>
+        </TapedCard>
 
         <View style={{ gap: spacing.sm }}>
           <Button
             title="Open original"
-            onPress={() => Linking.openURL(item.originalUrl).catch(() => {})}
+            onPress={() => openLink(item.originalUrl)}
           />
           <Button
             title={archived ? 'Restore to inbox' : 'Archive'}

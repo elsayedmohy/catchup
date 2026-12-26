@@ -67,15 +67,15 @@ hop on a private network.
 All settings are standard ASP.NET Core configuration keys and can be supplied as
 environment variables (`:` → `__`).
 
-| Variable                               | Required | Notes                                                                            |
-| -------------------------------------- | -------- | -------------------------------------------------------------------------------- |
-| `ASPNETCORE_ENVIRONMENT`               | yes      | `Production` disables Swagger.                                                   |
-| `ASPNETCORE_URLS`                      | yes      | e.g. `http://0.0.0.0:8080`.                                                      |
-| `ConnectionStrings__DefaultConnection` | yes      | PostgreSQL connection string; keep it in the secret manager.                     |
-| `Jwt__Key`                             | yes      | ≥ 32 bytes of high-entropy data. **Never use the `appsettings.json` dev value.** |
-| `Jwt__Issuer` / `Jwt__Audience`        | yes      | Keep stable; changing them invalidates existing tokens.                          |
-| `Jwt__ExpiryMinutes`                   | no       | Defaults to `60`.                                                                |
-| `Cors__AllowedOrigins__0..n`           | yes      | Exact browser origins, e.g. `https://catchup.example.com`.                       |
+| Variable                               | Required | Notes                                                                                                              |
+| -------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `ASPNETCORE_ENVIRONMENT`               | yes      | `Production` disables Swagger.                                                                                     |
+| `ASPNETCORE_URLS`                      | yes      | e.g. `http://0.0.0.0:8080`.                                                                                        |
+| `ConnectionStrings__DefaultConnection` | yes      | PostgreSQL connection string; keep it in the secret manager.                                                       |
+| `Jwt__Key`                             | yes      | ≥ 32 bytes of high-entropy data. **Never use the dev value.** Without it the API answers every request with a 500. |
+| `Jwt__Issuer` / `Jwt__Audience`        | yes      | Keep stable; changing them invalidates existing tokens.                                                            |
+| `Jwt__ExpiryMinutes`                   | no       | Defaults to `60`.                                                                                                  |
+| `Cors__AllowedOrigins__0..n`           | yes      | Exact browser origins, e.g. `https://catchup.example.com`.                                                         |
 
 Notes:
 
@@ -92,9 +92,10 @@ Notes:
   cloud metadata ranges).
 - Application logs do not include request bodies or tokens. Keep default log
   levels, ship stdout to your log stack, and avoid adding email/URL logging.
-- **Rate limiting is not implemented in the app.** Add per-IP limits at the edge
-  and consider per-account limits for `POST /api/auth/login` and
-  `POST /api/items`.
+- **Sign-in limits:** 10 login attempts a minute per account, and 60 login/sign-up
+  requests a minute per address. All web users share the web server's address, so
+  one person flooding the web form can briefly block web sign-ins for everyone.
+  Counters are in memory: they reset on restart. `POST /api/items` has no limit.
 
 ## 3. Web (Next.js 16)
 
@@ -109,12 +110,45 @@ API_BASE_URL=https://api.catchup.example NODE_ENV=production npm run web:start
 | `NODE_ENV`     | yes      | `production` marks the session cookie `Secure`; serve the site over HTTPS.      |
 
 - The session cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, 60-minute max age.
-- `next.config.ts` currently has no `output: "standalone"`. Either deploy with
-  `next start` plus `node_modules`, or add standalone output before using a slim
-  container.
+- `STANDALONE=1 npm run web:build` produces the self-contained server used by
+  `scripts/package-release.sh`. Plain builds still work with `next start`.
 - The web server must be able to reach the API; the browser never calls it.
 - No CSP/security-header middleware is configured yet. Add HSTS, CSP,
   `X-Content-Type-Options`, and a referrer policy at the proxy or in Next.
+
+## Hosting: Vercel (web) + MonsterASP.NET Free (API, database)
+
+Not deployed yet. The API package was tested locally on macOS, not on IIS. The
+Vercel install and build commands were tested from a clean copy, not on Vercel.
+
+1. Create the API website on MonsterASP.NET, note its `runasp.net` address, and turn
+   on HTTPS (open a support ticket if the panel doesn't allow it).
+2. Build the packages with the API's address. This fills `dist/release/`:
+
+   ```bash
+   ./scripts/package-release.sh https://your-api.runasp.net
+   ```
+
+3. **Database:** run `database.sql` once in WebPGSQL, on a new, empty database.
+4. **API:** set these under Scripting → Environment variables, then upload the
+   contents of `api/` to `/wwwroot`:
+   - `ASPNETCORE_ENVIRONMENT=Production`
+   - `Jwt__Key` (from `openssl rand -base64 48`)
+   - `ConnectionStrings__DefaultConnection`, with the internal server name and
+     `No Reset On Close=true`, because connections go through PgBouncer
+5. **Web:** import the GitHub repo in Vercel, set **Root Directory** to `apps/web`,
+   and add `API_BASE_URL=https://your-api.runasp.net` before the first deploy.
+   `apps/web/vercel.json` sets the rest, including the Frankfurt region, near the API.
+6. Check: `/api/items` returns 401, `/swagger` returns 404, then sign up, save,
+   search, archive, delete and sign in again on the web app.
+
+Limits to plan around: 256 MB of memory for the API (it peaked at 138 MB locally under
+load), the API stops after 30 idle minutes, and there are no automatic backups, so
+download one from the database's Backups page regularly.
+
+Later releases: Vercel redeploys on each push. For the API, stop the site before uploading, because running files are locked, and
+keep the previous upload so you can put it back. Don't rerun `database.sql`;
+generate only the new part with `dotnet ef migrations script <last-applied-migration>`.
 
 ## 4. Mobile (EAS Build)
 
@@ -176,7 +210,7 @@ blocker.
 ## 6. Known production gaps
 
 1. No refresh tokens, email verification, or password reset.
-2. No rate limiting, lockout, or CAPTCHA on auth endpoints.
+2. No lockout or CAPTCHA on auth endpoints (basic rate limits only).
 3. Metadata extraction is synchronous; a slow target delays the save response.
 4. Search uses `ILIKE` without a trigram/full-text index; fine at small scale.
 5. Cursor pagination can tie on identical `SavedAt` values.

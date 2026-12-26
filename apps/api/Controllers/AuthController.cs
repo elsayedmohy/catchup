@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using System.Threading.RateLimiting;
 using api.Data;
 using api.Middleware;
 using api.Models;
@@ -12,8 +14,15 @@ namespace api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[EnableRateLimiting("auth")]
 public class AuthController : ControllerBase
 {
+    // Slows password guessing on one account, whatever address it comes from.
+    private static readonly PartitionedRateLimiter<string> LoginAttempts =
+        PartitionedRateLimiter.Create<string, string>(email =>
+            RateLimitPartition.GetFixedWindowLimiter(email,
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+
     private readonly CatchupDbContext _context;
     private readonly IConfiguration _configuration;
 
@@ -53,7 +62,18 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
-        var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == request.Email.ToLowerInvariant());
+        var email = request.Email.ToLowerInvariant();
+
+        using var attempt = LoginAttempts.AttemptAcquire(email);
+        if (!attempt.IsAcquired)
+        {
+            return StatusCode(StatusCodes.Status429TooManyRequests, new
+            {
+                error = new { code = "RATE_LIMITED", message = "Too many sign-in attempts. Wait a minute, then try again." }
+            });
+        }
+
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == email);
         
         if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
         {
