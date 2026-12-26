@@ -10,7 +10,7 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.catchup.app",
+      "bundleIdentifier": "com.irvin.catchup",
       "splash": {
         "image": "./assets/icon-foreground.png",
         "resizeMode": "contain",
@@ -38,8 +38,8 @@
         "expo-share-intent",
         {
           "iosShareExtensionName": "ShareExtension",
-          "iosAppGroupIdentifier": "group.com.catchup.app",
-          "iosShareExtensionBundleIdentifier": "com.catchup.app.ShareExtension",
+          "iosAppGroupIdentifier": "group.com.irvin.catchup",
+          "iosShareExtensionBundleIdentifier": "com.irvin.catchup.ShareExtension",
           "iosActivationRules": {
             "NSExtensionActivationSupportsWebURLWithMaxCount": 1,
             "NSExtensionActivationSupportsWebPageWithMaxCount": 1,
