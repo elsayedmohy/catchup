@@ -6,7 +6,7 @@ import type {
   User,
 } from '@catchup/contracts';
 
-const API_BASE_URL = process.env.API_BASE_URL ?? 'http://localhost:5099';
+const API_BASE_URL = process.env.API_BASE_URL || 'http://localhost:5099';
 
 export class ApiClientError extends Error {
   constructor(
@@ -56,6 +56,8 @@ async function request<T>(
     });
     text = await response.text();
   } catch (error) {
+    // Shows a missing or wrong API_BASE_URL in the host's logs.
+    console.error(`Request to ${API_BASE_URL} failed`, error);
     throw new ApiClientError(
       0,
       'NETWORK_ERROR',
